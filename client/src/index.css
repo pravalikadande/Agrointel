@@ -1,0 +1,46 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,800&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap');
+@import "tailwindcss";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Fraunces", ui-serif, Georgia, serif;
+  --color-background: #F7F8F4;
+  --color-foreground: #1B221E;
+  --color-card: #FFFFFF;
+  --color-card-foreground: #1B221E;
+  --color-popover: #FFFFFF;
+  --color-popover-foreground: #1B221E;
+  --color-primary: #12342A;
+  --color-primary-foreground: #FFFFFF;
+  --color-secondary: #E8F0EA;
+  --color-secondary-foreground: #12342A;
+  --color-muted: #F1F2ED;
+  --color-muted-foreground: #69726B;
+  --color-accent: #E7F0E8;
+  --color-accent-foreground: #12342A;
+  --color-destructive: #B84334;
+  --color-destructive-foreground: #FFFFFF;
+  --color-border: #E5E8E1;
+  --color-input: #E5E8E1;
+  --color-ring: #2F6852;
+  --radius: 0.8rem;
+}
+
+@layer base {
+  * { @apply border-border; }
+  html { @apply bg-background; }
+  body { @apply m-0 bg-background font-sans text-foreground antialiased; }
+  button, input, select, textarea { font: inherit; }
+  button { cursor: pointer; }
+  input, select, textarea { @apply w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 text-sm font-medium text-stone-800 outline-none transition placeholder:text-stone-400 focus:border-emerald-600 focus:ring-4 focus:ring-emerald-100; }
+  select { @apply appearance-auto; }
+  textarea { @apply resize-y; }
+  button:focus-visible, a:focus-visible { @apply outline-none ring-4 ring-emerald-300 ring-offset-2 ring-offset-[#F7F8F4]; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button, a { transition-duration: 160ms; transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1); }
+  button:active { transform: scale(.98); }
+}

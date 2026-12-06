@@ -1,0 +1,49 @@
+# Project TODO
+
+- [x] Set aside the current entry interface and rebuild the access flow from the user-provided three-role workflow.
+- [ ] Link all Farmer, Officer, and Admin portal navigation, actions, and claim-record handoffs into a complete working end-to-end flow.
+- [x] Link portal dashboard actions to claim lists, direct claim entry, claim detail/review, locations, reports, and Government officer-management views.
+- [x] Build a first role-selection screen that offers Farmer, Officer, and Government choices before registration or authorised Admin login.
+- [x] Build role-specific Farmer and Officer registration with language selection, then open the selected dashboard directly after registration.
+- [x] Replace post-registration login navigation with direct Farmer, Officer, or Admin dashboard entry based on the selected role.
+- [ ] Apply the saved registration language throughout all subsequent website content in the shared workflow.
+- [ ] Translate all Farmer, Officer, and Admin portal navigation, dashboard labels, statuses, actions, forms, alerts, and empty states using the language selected at registration.
+- [x] Fix the Farmer Portal New Claim button so it opens the full selected-language crop-damage claim form.
+- [ ] Translate crop-damage claim-form explanatory text, weather context, validation alerts, crop options, growth stages, and incident-type options into the selected language.
+- [x] Fix the final Submit Claim action so it completes submission and returns the farmer to the dashboard with an updated claim status.
+- [x] Prevent direct-registration Farmer claim submission from failing with an unrelated authenticated browser-role permission error.
+- [x] Route direct Farmer registrations through the direct claim-saving path even when an unrelated browser authentication session exists.
+- [x] Add a direct-registration submission fallback that persists the submitted farmer claim locally and displays it on the Farmer Dashboard.
+- [x] Add complete portal dictionaries for Tamil, Kannada, Malayalam, Marathi, Bengali, Gujarati, Punjabi, Odia, Assamese, Urdu, Nepali, Sanskrit, Konkani, Kashmiri, Sindhi, Maithili, and Dogri, without falling back to English.
+- [ ] Route every authenticated user automatically to the Farmer or Officer portal according to the role saved at registration.
+- [ ] Route every authenticated user automatically to the Farmer, Officer, or Admin portal according to the role saved at registration.
+- [ ] Build the Admin Portal for officer management, full claim monitoring, compensation approval oversight, reports, and programme analytics.
+
+- [x] Establish the AgroIntel visual system with an elegant, high-contrast, mobile-first field interface.
+- [x] Build secure sign-in and farmer onboarding for language, locality, and farm records; keep officer and administrator provisioning restricted to authorised programme roles.
+- [x] Make the farmer registration and language-selection flow the initial application screen before any dashboard or workspace preview.
+- [x] Match the initial registration screen’s layout and interaction flow to the user-provided video reference.
+- [ ] Connect farmer profile, crop records, status history, and assessment detail to protected data.
+- [x] Connect farmer active-claim summary to protected live claim data, retaining preview data only when signed out.
+- [x] Connect claim submission, initial field location, and evidence uploads to protected storage and persistent claim records.
+- [ ] Add transparent AI-assisted assessment results, including severity, confidence, explanation, and compensation-input breakdown.
+- [ ] Add claim status history, clarification messages, and per-claim next actions to the detailed claim record.
+- [x] Connect role-relevant claims tables to protected live claim records when users are signed in.
+- [x] Connect officer review, evidence inspection, and decision actions to protected persisted workflows.
+- [ ] Connect administrator oversight, compensation decisions, programme operations, and analytics to protected live data.
+- [ ] Connect map locations to real claim data with loading and error handling.
+- [x] Connect the weather-aware verification panel to live coordinate-based conditions with loading and fallback states.
+- [x] Add a live coordinate-based weather-context service for current and forecast claim-supporting conditions.
+- [x] Connect in-app status alerts and notifications to persisted claim events.
+- [ ] Expand reusable translations and apply language strings throughout the interface.
+- [x] Initialise the authenticated interface with the farmer language saved during registration.
+- [ ] Apply the farmer’s selected language across all farmer-facing labels, forms, alerts, claim states, and dashboard content.
+- [x] Offer separate optional camera capture and gallery/file-upload controls for crop evidence; do not require camera access to upload images.
+- [x] Define database entities for users, profiles, farms, claims, evidence, assessments, decisions, and notifications.
+- [ ] Implement protected application procedures for profiles, farms, claims, evidence, assessments, decisions, and notifications.
+- [x] Add reusable database services for profiles, farms, claims, evidence metadata, decisions, assessments, notifications, and programme counts.
+- [x] Implement protected role-aware procedures for profile, farm, claim, evidence, assessment, decision, notification, and programme-analytics access.
+- [ ] Complete keyboard, screen-reader, focus-state, and responsive field-form validation.
+- [x] Add consistent visible keyboard focus treatment across buttons and links.
+- [x] Add unit tests for role authorization, claim safeguards, and assessment transparency logic.
+- [x] Verify the rendered application, run tests, type checks, and production build before saving a delivery checkpoint.
