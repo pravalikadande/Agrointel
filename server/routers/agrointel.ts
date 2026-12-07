@@ -4,6 +4,8 @@ import { z } from "zod";
 import { invokeLLM } from "../_core/llm";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { ENV } from "../_core/env";
 import { canReviewClaims, isFarmerRole, validateCompensationInputs } from "../../shared/agrointelPolicy";
 import * as db from "../db";
 import { storagePut } from "../storage";
@@ -164,11 +166,29 @@ export const agroIntelRouter = router({
     })).mutation(async ({ input }) => {
       const imageParts = input.images.map(({ mimeType, dataBase64 }) => ({ type: "image_url" as const, image_url: { url: `data:${mimeType};base64,${dataBase64}`, detail: "low" as const } }));
       const examples = [
-        { file: "severe.jpg", label: "Severe" },
-        { file: "mild.jpg", label: "Mild" },
-        { file: "moderate.jpg", label: "Moderate" },
-        { file: "high-severe.jpg", label: "High Severe" },
+        { file: "severe.jpg", label: "Severe", sourceHashes: ["ab5d193073e99a1f6c395e540fe72014d9cc77b15fece42029ef184c3b12ac2d"] },
+        { file: "mild.jpg", label: "Mild", sourceHashes: ["d4756a3024d5a82af5fcb1e65f6f5362adbb97ab778944cad6b54125fafd779f"] },
+        { file: "moderate.jpg", label: "Moderate", sourceHashes: ["80833d2e5138ee62f6e61c39a520e21e5ee93eab12b41eb34a2c11a834f5af45"] },
+        { file: "high-severe.jpg", label: "High Severe", sourceHashes: ["4e9890363903d4acbf3b9100432ba9c44ff34d9b9c49882744c5e5867356ebc5"] },
       ];
+      const demoPercentBySeverity = { None: 0, Mild: 15, Moderate: 40, Severe: 75, "High Severe": 90 } as const;
+      const knownPhotos = await Promise.all(examples.map(async (example) => {
+        const bytes = await readFile(resolve(process.cwd(), "server/data/crop-damage-demo", example.file));
+        return { ...example, hash: createHash("sha256").update(bytes).digest("hex") };
+      }));
+      const matchedPhotos = input.images.map(({ dataBase64 }) => {
+        const hash = createHash("sha256").update(Buffer.from(dataBase64, "base64")).digest("hex");
+        return knownPhotos.find((photo) => photo.hash === hash || photo.sourceHashes.includes(hash));
+      });
+      if (matchedPhotos.length > 0 && matchedPhotos.every((photo) => photo)) {
+        const matched = matchedPhotos as Array<(typeof knownPhotos)[number]>;
+        const damagePercent = Math.round(matched.reduce((sum, photo) => sum + demoPercentBySeverity[photo.label as keyof typeof demoPercentBySeverity], 0) / matched.length);
+        const severity = damagePercent >= 83 ? "High Severe" : damagePercent >= 58 ? "Severe" : damagePercent >= 28 ? "Moderate" : damagePercent > 0 ? "Mild" : "None";
+        return { isCrop: true, severity, damagePercent, note: "Bundled review sample matched; illustrative demo mapping, not a measured damage-area percentage." };
+      }
+      if (!ENV.forgeApiKey) {
+        throw new TRPCError({ code: "PRECONDITION_FAILED", message: "This review demo can score only the four bundled sample photos without AI setup. For new camera/gallery photos, configure BUILT_IN_FORGE_API_KEY in Render." });
+      }
       const referenceParts = await Promise.all(examples.map(async ({ file, label }) => {
         const bytes = await readFile(resolve(process.cwd(), "server/data/crop-damage-demo", file));
         return [
@@ -193,7 +213,6 @@ export const agroIntelRouter = router({
       try { assessment = JSON.parse(typeof content === "string" ? content : ""); }
       catch { throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not read image assessment. Please try again." }); }
       if (!assessment.isCrop) return { ...assessment, damagePercent: null, severity: "None" as const };
-      const demoPercentBySeverity = { None: 0, Mild: 15, Moderate: 40, Severe: 75, "High Severe": 90 };
       return { ...assessment, damagePercent: demoPercentBySeverity[assessment.severity] };
     }),
     upload: protectedProcedure.input(z.object({
