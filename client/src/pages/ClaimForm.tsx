@@ -81,7 +81,9 @@ export default function ClaimForm() {
   const [files, setFiles] = useState<File[]>([]);
   const [isAssessing, setIsAssessing] = useState(false);
   const [assessmentReady, setAssessmentReady] = useState(false);
-  const [effectPercent, setEffectPercent] = useState(42);
+  const [effectPercent, setEffectPercent] = useState(0);
+  const [assessmentSeverity, setAssessmentSeverity] = useState("None");
+  const [assessmentNote, setAssessmentNote] = useState("");
 
   // Camera
   const [cameraOpen, setCameraOpen] = useState(false);
@@ -120,6 +122,12 @@ export default function ClaimForm() {
   const createFarm = trpc.agroIntel.farms.create.useMutation();
   const createClaim = trpc.agroIntel.claims.create.useMutation();
   const uploadEvidence = trpc.agroIntel.evidence.upload.useMutation();
+  const assessCropImages = trpc.agroIntel.evidence.assessCropImages.useMutation();
+
+  const addImages = (incoming: File[]) => {
+    setFiles((current) => [...current, ...incoming].slice(0, 5));
+    setAssessmentReady(false);
+  };
 
   // Image previews
   const previews = useMemo(
@@ -196,14 +204,11 @@ export default function ClaimForm() {
     canvas.toBlob(
       (blob) => {
         if (blob) {
-          setFiles((current) => [
-            ...current,
-            new File(
-              [blob],
-              `agrointel-camera-${Date.now()}.jpg`,
-              { type: "image/jpeg" }
-            ),
-          ]);
+          addImages([new File(
+            [blob],
+            `agrointel-camera-${Date.now()}.jpg`,
+            { type: "image/jpeg" }
+          )]);
 
           closeCamera();
         }
@@ -279,14 +284,32 @@ export default function ClaimForm() {
     }
 
     setIsAssessing(true);
-
-    window.setTimeout(() => {
-      setIsAssessing(false);
-      setEffectPercent(42);
-      setAssessmentReady(true);
-
-      toast.success(copy("assessmentPrepared"));
-    }, 950);
+    setAssessmentReady(false);
+    void (async () => {
+      try {
+        const images = await Promise.all(files.slice(0, 5).map(async (file) => ({
+          mimeType: file.type as "image/jpeg" | "image/png" | "image/webp",
+          dataBase64: await fileToBase64(file),
+        })));
+        const result = await assessCropImages.mutateAsync({ images, cropType });
+        if (!result.isCrop) {
+          setEffectPercent(0);
+          setAssessmentSeverity("None");
+          setAssessmentNote(result.note);
+          toast.error("No crop was clearly detected. Please upload a clear photo of the selected crop.");
+          return;
+        }
+        setEffectPercent(result.damagePercent);
+        setAssessmentSeverity(result.severity);
+        setAssessmentNote(result.note);
+        setAssessmentReady(true);
+        toast.success(copy("assessmentPrepared"));
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : "Image assessment failed. Please try again.");
+      } finally {
+        setIsAssessing(false);
+      }
+    })();
   };
 
   // Local fallback
@@ -524,7 +547,7 @@ export default function ClaimForm() {
                     <FormField label={copy("cropType")}>
                       <select
                         value={cropType}
-                        onChange={(e) => setCropType(e.target.value)}
+                        onChange={(e) => { setCropType(e.target.value); setAssessmentReady(false); }}
                       >
                         <option value="Paddy">{copy("paddy")}</option>
                         <option value="Chilli">{copy("chilli")}</option>
@@ -655,12 +678,7 @@ export default function ClaimForm() {
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
                       multiple
-                      onChange={(e) =>
-                        setFiles((current) => [
-                          ...current,
-                          ...Array.from(e.target.files ?? []),
-                        ])
-                      }
+                      onChange={(e) => { addImages(Array.from(e.target.files ?? [])); e.currentTarget.value = ""; }}
                     />
 
                     <input
@@ -669,12 +687,7 @@ export default function ClaimForm() {
                       type="file"
                       accept="image/jpeg,image/png,image/webp"
                       capture="environment"
-                      onChange={(e) =>
-                        setFiles((current) => [
-                          ...current,
-                          ...Array.from(e.target.files ?? []),
-                        ])
-                      }
+                      onChange={(e) => { addImages(Array.from(e.target.files ?? [])); e.currentTarget.value = ""; }}
                     />
 
                     {cameraOpen && (
@@ -804,14 +817,14 @@ export default function ClaimForm() {
                         </div>
 
                         <StatusBadge
-                          label={`${copy("moderateSeverity")} ${copy("severityLabel")}`}
+                          label={`${assessmentSeverity} ${copy("severityLabel")}`}
                         />
                       </div>
 
                       <div className="mt-4 grid grid-cols-3 gap-3">
                         <AssessmentStat
                           label={copy("severityLabel")}
-                          value={copy("moderateSeverity")}
+                          value={assessmentSeverity}
                         />
 
                         <AssessmentStat
@@ -827,7 +840,7 @@ export default function ClaimForm() {
 
                       <p className="mt-4 border-t border-emerald-200 pt-4 text-xs text-emerald-900">
                         <strong>{copy("interpretationLabel")}:</strong>{" "}
-                        {copy("assessmentInterpretation")}
+                        {assessmentNote || copy("assessmentInterpretation")} Preliminary estimate; officer verification required.
                       </p>
                     </div>
                   )}

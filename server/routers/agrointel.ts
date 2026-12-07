@@ -1,6 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { nanoid } from "nanoid";
 import { z } from "zod";
+import { invokeLLM } from "../_core/llm";
 import { canReviewClaims, isFarmerRole, validateCompensationInputs } from "../../shared/agrointelPolicy";
 import * as db from "../db";
 import { storagePut } from "../storage";
@@ -26,11 +27,11 @@ function mapDecisionStatus(action: (typeof decisionActions)[number]) {
   return {
     request_clarification: "clarification_needed",
     approve_inspection: "approved_for_inspection",
-    verify: "forwarded_for_compensation",
+    verify: "verified",
     reject: "rejected",
     forward_compensation: "forwarded_for_compensation",
     compensation_processed: "compensation_processed",
-  }[action] as "clarification_needed" | "approved_for_inspection" | "forwarded_for_compensation" | "rejected" | "forwarded_for_compensation" | "compensation_processed";
+  }[action] as "clarification_needed" | "approved_for_inspection" | "verified" | "rejected" | "forwarded_for_compensation" | "compensation_processed";
 }
 
 async function assertClaimAccess(user: { id: number; role: string }, claimId: number) {
@@ -155,6 +156,29 @@ export const agroIntelRouter = router({
   }),
 
   evidence: router({
+    assessCropImages: protectedProcedure.input(z.object({
+      images: z.array(z.object({ mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]), dataBase64: z.string().min(1).max(7_000_000) })).min(1).max(5),
+      cropType: z.string().trim().min(1).max(80),
+    })).mutation(async ({ input }) => {
+      const imageParts = input.images.map(({ mimeType, dataBase64 }) => ({ type: "image_url" as const, image_url: { url: `data:${mimeType};base64,${dataBase64}`, detail: "low" as const } }));
+      const result = await invokeLLM({
+        messages: [{ role: "user", content: [
+          { type: "text", text: `Assess these ${input.images.length} submitted field photo(s). Expected crop: ${input.cropType}. Determine whether the expected crop/plant is clearly visible. If not, set isCrop=false and damagePercent=0; do not infer damage from unrelated objects, people, or scenery. Otherwise estimate the damaged portion of visible crop area from 0 to 100 and choose Mild (1-20%), Moderate (21-50%), Severe (51-100%), or None (0%). Briefly describe only visible evidence. Preliminary visual estimate only, not an official decision.` },
+          ...imageParts,
+        ] }],
+        responseFormat: { type: "json_schema", json_schema: { name: "crop_damage_assessment", strict: true, schema: {
+          type: "object", properties: { isCrop: { type: "boolean" }, damagePercent: { type: "integer", minimum: 0, maximum: 100 }, severity: { type: "string", enum: ["None", "Mild", "Moderate", "Severe"] }, note: { type: "string" } }, required: ["isCrop", "damagePercent", "severity", "note"], additionalProperties: false,
+        } } },
+        maxTokens: 250,
+      });
+      const content = result.choices[0]?.message.content;
+      let assessment: { isCrop: boolean; damagePercent: number; severity: string; note: string };
+      try { assessment = JSON.parse(typeof content === "string" ? content : ""); }
+      catch { throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not read image assessment. Please try again." }); }
+      if (!assessment.isCrop) return { ...assessment, damagePercent: 0, severity: "None" };
+      assessment.damagePercent = Math.max(0, Math.min(100, Math.round(assessment.damagePercent)));
+      return assessment;
+    }),
     upload: protectedProcedure.input(z.object({
       claimId: z.number().int().positive(),
       filename: z.string().trim().min(1).max(255),
@@ -223,7 +247,7 @@ export const agroIntelRouter = router({
       const notificationTitle = input.action === "approve_inspection"
         ? "Field inspection scheduled"
         : input.action === "verify"
-          ? "Claim Verified and Forwarded for Government Compensation"
+          ? "Claim verified by officer"
           : input.action === "request_clarification"
             ? "Clarification requested"
             : "Claim status updated";
