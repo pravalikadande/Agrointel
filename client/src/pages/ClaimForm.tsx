@@ -31,10 +31,10 @@ import { useLocation } from "wouter";
 
 const steps = ["Incident", "Evidence & location", "Review"];
 const floodDamageDemoSamples = [
+  { file: "severe.jpg", label: "Severe", percent: 75 },
   { file: "mild.jpg", label: "Mild", percent: 15 },
   { file: "moderate.jpg", label: "Moderate", percent: 40 },
-  { file: "severe-corn.jpg", label: "Severe · corn", percent: 75 },
-  { file: "severe-rice.jpg", label: "Severe · rice", percent: 75 },
+  { file: "high-severe.jpg", label: "High Severe · rice", percent: 90 },
 ];
 
 export default function ClaimForm() {

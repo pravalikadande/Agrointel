@@ -164,36 +164,36 @@ export const agroIntelRouter = router({
     })).mutation(async ({ input }) => {
       const imageParts = input.images.map(({ mimeType, dataBase64 }) => ({ type: "image_url" as const, image_url: { url: `data:${mimeType};base64,${dataBase64}`, detail: "low" as const } }));
       const examples = [
+        { file: "severe.jpg", label: "Severe" },
         { file: "mild.jpg", label: "Mild" },
         { file: "moderate.jpg", label: "Moderate" },
-        { file: "severe-corn.jpg", label: "Severe" },
-        { file: "severe-rice.jpg", label: "Severe" },
+        { file: "high-severe.jpg", label: "High Severe" },
       ];
       const referenceParts = await Promise.all(examples.map(async ({ file, label }) => {
         const bytes = await readFile(resolve(process.cwd(), "server/data/crop-damage-demo", file));
         return [
-          { type: "text" as const, text: `Reference flood-damaged crop example; training/demo label: ${label}.` },
+          { type: "text" as const, text: `Reference flood-damaged crop example; demo label: ${label}.` },
           { type: "image_url" as const, image_url: { url: `data:image/jpeg;base64,${bytes.toString("base64")}`, detail: "low" as const } },
         ];
       }));
       const result = await invokeLLM({
         messages: [{ role: "user", content: [
-          { type: "text", text: `Use the four labeled flood-damage examples above as rough severity references for the following user images. These references are examples, not a large training set. Now assess these ${input.images.length} user-submitted field photo(s); the farmer selected crop type ${input.cropType}. First determine if a real crop/field is clearly visible. If the image shows no crop/field (for example, a person, indoor scene, vehicle, animal, or unrelated object), return isCrop=false, severity=None, and explain briefly; non-crop images must never receive a percentage. If a crop field is visible, select only one severity class: None, Mild, Moderate, or Severe, based on visible flood/storm damage and similarity to the reference examples. Do not make up precise area measurement. This is a four-example review prototype only, not an official claim assessment.` },
+          { type: "text", text: `Use these four labeled flood-damage examples as rough severity references for the following user images. These references are a tiny demo set, not a trained or validated model. Assess these ${input.images.length} user-submitted field photo(s); selected crop type: ${input.cropType}. First determine whether real crop/field is visible. If no crop/field is present, set isCrop=false, severity=None, and explain briefly; non-crop images must never receive a percentage. For crop images, select one class: None, Mild, Moderate, Severe, or High Severe, according to visible flood/storm damage and the reference set. Do not claim precise physical damage-area measurement. The class-to-percent mapping is illustrative only: None 0%, Mild 15%, Moderate 40%, Severe 75%, High Severe 90%. Review prototype, not an official claim assessment.` },
           ...referenceParts.flat(),
           { type: "text", text: "User-submitted images to assess:" },
           ...imageParts,
         ] }],
         responseFormat: { type: "json_schema", json_schema: { name: "crop_damage_assessment", strict: true, schema: {
-          type: "object", properties: { isCrop: { type: "boolean" }, severity: { type: "string", enum: ["None", "Mild", "Moderate", "Severe"] }, note: { type: "string" } }, required: ["isCrop", "severity", "note"], additionalProperties: false,
+          type: "object", properties: { isCrop: { type: "boolean" }, severity: { type: "string", enum: ["None", "Mild", "Moderate", "Severe", "High Severe"] }, note: { type: "string" } }, required: ["isCrop", "severity", "note"], additionalProperties: false,
         } } },
         maxTokens: 250,
       });
       const content = result.choices[0]?.message.content;
-      let assessment: { isCrop: boolean; severity: "None" | "Mild" | "Moderate" | "Severe"; note: string };
+      let assessment: { isCrop: boolean; severity: "None" | "Mild" | "Moderate" | "Severe" | "High Severe"; note: string };
       try { assessment = JSON.parse(typeof content === "string" ? content : ""); }
       catch { throw new TRPCError({ code: "INTERNAL_SERVER_ERROR", message: "Could not read image assessment. Please try again." }); }
       if (!assessment.isCrop) return { ...assessment, damagePercent: null, severity: "None" as const };
-      const demoPercentBySeverity = { None: 0, Mild: 15, Moderate: 40, Severe: 75 };
+      const demoPercentBySeverity = { None: 0, Mild: 15, Moderate: 40, Severe: 75, "High Severe": 90 };
       return { ...assessment, damagePercent: demoPercentBySeverity[assessment.severity] };
     }),
     upload: protectedProcedure.input(z.object({
