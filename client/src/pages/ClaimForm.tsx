@@ -30,6 +30,12 @@ import { toast } from "sonner";
 import { useLocation } from "wouter";
 
 const steps = ["Incident", "Evidence & location", "Review"];
+const floodDamageDemoSamples = [
+  { file: "mild.jpg", label: "Mild", percent: 15 },
+  { file: "moderate.jpg", label: "Moderate", percent: 40 },
+  { file: "severe-corn.jpg", label: "Severe · corn", percent: 75 },
+  { file: "severe-rice.jpg", label: "Severe · rice", percent: 75 },
+];
 
 export default function ClaimForm() {
   const [, setLocation] = useLocation();
@@ -127,6 +133,13 @@ export default function ClaimForm() {
   const addImages = (incoming: File[]) => {
     setFiles((current) => [...current, ...incoming].slice(0, 5));
     setAssessmentReady(false);
+  };
+
+  const previewDemoResult = (severity: string, percent: number) => {
+    setAssessmentSeverity(severity);
+    setEffectPercent(percent);
+    setAssessmentNote("Review demo only: class label mapped to a representative percentage; not a measured loss.");
+    setAssessmentReady(true);
   };
 
   // Image previews
@@ -299,7 +312,7 @@ export default function ClaimForm() {
           toast.error("No crop was clearly detected. Please upload a clear photo of the selected crop.");
           return;
         }
-        setEffectPercent(result.damagePercent);
+        setEffectPercent(result.damagePercent ?? 0);
         setAssessmentSeverity(result.severity);
         setAssessmentNote(result.note);
         setAssessmentReady(true);
@@ -765,6 +778,19 @@ export default function ClaimForm() {
 
                   </div>
 
+                  <div className="mt-5 rounded-2xl border border-amber-200 bg-amber-50 p-4">
+                    <p className="text-sm font-extrabold text-amber-950">Flood-damage review demo</p>
+                    <p className="mt-1 text-xs leading-5 text-amber-900">Click a labeled reference to preview the demo percentage. These four public examples are few-shot references, not a trained or validated model; percentages are illustrative. Do not submit these sample pictures as claim evidence.</p>
+                    <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {floodDamageDemoSamples.map((sample) => (
+                        <button key={sample.file} type="button" onClick={() => previewDemoResult(sample.label.split(" · ")[0], sample.percent)} className="overflow-hidden rounded-xl border border-amber-200 bg-white text-left hover:border-amber-500">
+                          <img src={`/crop-damage-demo/${sample.file}`} alt={`Flood-damaged crop reference, ${sample.label}`} className="h-24 w-full object-cover" />
+                          <span className="block px-2 py-2 text-xs font-bold text-stone-800">{sample.label} · {sample.percent}%</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   {previews.length > 0 && (
                     <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3">
                       {previews.map((file) => (
@@ -834,7 +860,7 @@ export default function ClaimForm() {
 
                         <AssessmentStat
                           label={copy("confidenceLabel")}
-                          value="91%"
+                          value="Not validated"
                         />
                       </div>
 
